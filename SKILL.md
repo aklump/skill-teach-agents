@@ -39,6 +39,22 @@ Skip anything that's: obvious from reading the code, specific to this one
 session's throwaway data/numbers, already documented, or a one-off
 preference that doesn't generalize.
 
+**Then apply the audience test to every survivor.** These files exist to
+make the *next agent* faster or more accurate — not to explain the product
+to a human. For each candidate, name the concrete agent action it changes:
+a tool call it would otherwise waste, a wrong file it would otherwise edit,
+a test it would otherwise write wrong, a false conclusion it would
+otherwise draw. If you can't name one, it's a human-facing lesson (how a
+feature behaves, what a button does, why a user was confused) and doesn't
+belong — even if it was genuinely surprising in the session. A nugget
+that's mixed usually has a small agent-relevant core: keep only that
+clause and drop the explanation around it (e.g. "hand the human the
+launcher URL, not the viewer URL" survives; "the resize button no-ops in
+a plain tab because browsers ignore `resizeTo()` outside popups" was the
+human's confusion and doesn't). Being "surprising" or "costly to the
+session" is necessary, not sufficient — it must also be *load-bearing for
+an agent's next decision*.
+
 If nothing from the session clears this bar, say so plainly and stop — don't
 force an update to justify running the skill.
 
@@ -142,3 +158,12 @@ now says the right thing," matching this repo's general commit policy.
   the existing split.
 - Capturing task-specific detail (ticket numbers, specific PR numbers,
   specific report names) instead of the generalizable rule behind it.
+- Capturing what the *human* learned (how a feature behaves, why they were
+  confused, a browser fact with no agent decision hanging on it) as if it
+  were agent knowledge. If the nugget wouldn't change a tool call, an edit
+  target, a test, or a conclusion, it's documentation or a changelog
+  entry, not an `AGENTS.md` note.
+- Proposing more nuggets than the session actually earned to justify
+  running the skill. A user pushing back with "do agents really need
+  this?" on a whole batch is a signal the audience test was skipped, not
+  a request to argue for each item.
