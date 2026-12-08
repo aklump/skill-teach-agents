@@ -1,6 +1,6 @@
 ---
 name: teach-agents
-description: Only use when the user explicitly invokes this skill by name (e.g. "/teach-agents", "/teach-agents interview", "/teach-agents housekeep", "/teach-agents check", "teach agents what we learned this session"). Keeps the user's global and project AGENTS.md files right: captures session lessons, interviews the user about how they work, cleans the files up, keeps the global file in git, and warns when an agents file isn't actually being read.
+description: Only use when the user explicitly invokes this skill by name (e.g. "/teach-agents", "/teach-agents interview", "/teach-agents housekeep", "/teach-agents check", "/teach-agents test", "teach agents what we learned this session"). Keeps the user's global and project AGENTS.md files right: captures session lessons, interviews the user about how they work, cleans the files up, keeps the global file in git, and warns when an agents file isn't actually being read.
 ---
 
 # Capture Session Learnings into AGENTS.md
@@ -22,6 +22,7 @@ review.
 | `/teach-agents housekeep` | Housekeeping | `references/housekeeping.md` |
 | `/teach-agents setup` (or "change the housekeeping interval") | Global file, git, schedules | `references/global-file.md` |
 | `/teach-agents check` (or "which agents files are loaded?") | Full cascade report | `references/cascade.md` |
+| `/teach-agents test` (or "test my rules") | Rule tests (each is a fresh session; asks first) | `references/rule-tests.md` |
 
 Read a mode's reference file only when that mode runs. `references/cascade.md`
 is read only when the cascade script reports something (step 2 below).
@@ -63,27 +64,9 @@ folder; say "Using test home <path>" in the banner.
      read `references/cascade.md` and handle it there (warnings first, before
      anything else).
    If the file a mode is about to write to isn't loaded, say so before writing.
-2. **`local=missing`: the first run on this machine.** Whatever the user
-   answers, create the local file now (`references/state.md`), so this step
-   happens once.
-   - `global=none` → **first use.** Say so in one line and offer onboarding:
-     `references/global-file.md` (find or create, naming, git), then
-     `references/interview.md`. If the user invoked capture, offer to do the
-     capture first and onboarding after. On "not now": write
-     `onboarding: declined`; from then on the skill captures into project
-     files only and doesn't offer again. `/teach-agents setup` starts it.
-   - A global file and `state=ok` → a second machine, or a lost local file.
-     Write the local file from the status line, say so in one line, carry on.
-   - A global file and `state=missing` → the user has global rules the skill
-     hasn't managed yet. Offer once: set it up (git, schedules, the
-     interview) / just set the schedules / not now (`onboarding: declined`).
-3. **`local=ok`, `onboarding: done`, `state=missing`** → the state is lost.
-   If the global file is in git, look there
-   (`git -C <repo> log --oneline -- .teach-agents.yml`; restore with
-   `git -C <repo> checkout <commit> -- .teach-agents.yml`). Otherwise ask:
-   "I can't find my state file. Have we done this before?" Options: restore
-   it from git (if found) / keep my rules, just set the schedules / start
-   onboarding.
+2. **`local=missing`** (first run here) → `references/state.md`, "First run
+   and lost state".
+3. **`state=missing` after onboarding** → lost state: same section.
 4. **Read the state and the local file**, in one call, when `state=ok`. With
    `onboarding: declined` skip steps 5–7's notices.
 5. **Interview due?** From `interview.next`: missing → due; a date on or
@@ -92,8 +75,7 @@ folder; say "Using test home <path>" in the banner.
    housekeeping.interval_days`. A missing `interval_days` means 30;
    `interval_days: never` is never due. `last_run` is set to the day the
    state is created, so the first tidy-up comes one interval after
-   onboarding. Also due for the
-   project if the project state's `housekept` is older than the interval (a
+   onboarding. Also due for the project if the project state's `housekept` is older than the interval (a
    missing one counts from today: write it).
 7. **Run the requested mode.** At the end, if something is due, wasn't the
    mode just run, and its snooze (`interview_snooze_until`,
@@ -108,6 +90,24 @@ folder; say "Using test home <path>" in the banner.
 ## Capture (default mode)
 
 ### 1. Mine the session for candidate nuances
+
+**Start with what the user corrected.** List each time the user corrected
+you or redirected your approach in this session, in a line each. For every
+one, before anything else, search the agents files that were loaded
+(`grep -n` for its key words in the global file and the project's files):
+
+- **A rule already covers it** → the rule was *missed*. Don't add a second
+  one. Say so ("Your global file already says this, under *Commits*, and I
+  didn't follow it"), and propose one change that makes it harder to miss:
+  move it out of a part that's cut off or far down an overlong section;
+  shorten it to one imperative line; put the instruction first and the
+  reason after; or scope it (`references/housekeeping.md` §5). If the rule
+  is already short, prominent and clear, change nothing and say that.
+- **No rule covers it** → it's a candidate like any other: it still has to
+  pass the audience test below, and the repo/global question in step 2.
+
+Log each one in the state (`references/state.md`, `corrections`), whatever
+the outcome. If there is no state (onboarding declined), skip the log.
 
 Review the conversation from the start. Look specifically for things that
 were **surprising, costly, or non-obvious from reading the code alone**:
@@ -224,6 +224,15 @@ not a vague summary — and ask for confirmation before editing. Do not edit
 Once confirmed, write the edits with the Edit tool.
 
 - **Project files**: don't commit unless the user separately asks.
+  If the file is tracked and the project has more than one author
+  (`git log -50 --format=%ae | sort -u | wc -l` is above 1), the rule you
+  just wrote is everyone's. Say so in one line, and offer: "Text for a pull
+  request" (a title, and a body listing each rule with the reason it was
+  added, in the project's own PR style if recent PR titles show one) or
+  "Nothing more". Never commit, push or open the pull request yourself.
+  If the rule is the user's personal preference rather than the project's
+  convention, say that the global file is the better home and offer to move
+  it there.
 - **Global file**: if it's versioned, finish with the commit question in
   `references/global-file.md` §5. If it isn't, say so in one line and offer
   to set that up (§3).

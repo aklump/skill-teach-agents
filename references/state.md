@@ -57,6 +57,11 @@ declined:                   # offers the user said no to; don't repeat
   - convert-global
 acknowledged:               # global-level findings the user chose to leave
   - unloaded-global ~/.config/agents/AGENTS.md
+corrections:                # what the user corrected; newest last; at most 50
+  - date: 2026-12-07
+    topic: "line-height as a unitless number"
+    outcome: new-rule       # new-rule | missed-rule | not-a-rule
+    where: "global :: CSS"  # "global :: <heading>" or just "project"; never a project's name
 ```
 
 ## Project state: `<git folder>/teach-agents.yml`
@@ -105,8 +110,38 @@ acknowledged:               # this project's findings the user chose to leave
 - Housekeeping interval changes: update `interval_days`, confirm the next
   date. Interview schedule: `references/interview.md` §9. When `next` is
   `never`, keep `interval` (what the user gets back if they resume).
+- `corrections` is a log, not a rule store: one short line of topic per
+  entry, in the user's own terms, no code and no project names. Drop the
+  oldest entry past 50.
 - These files hold everything the skill tracks. Never write bookkeeping into
   an agents file: those are loaded into every session and read by every agent.
 - Changes to the state join the global file's commit question
   (`global-file.md` §5). The local file and the project state are never
   committed.
+
+## First run and lost state
+
+Read when the cascade script's status line says `local=missing`, or
+`state=missing` after onboarding (`SKILL.md`, start of every run).
+
+1. **`local=missing`: the first run on this machine.** Whatever the user
+   answers, create the local file now (see above), so this step happens
+   once.
+   - `global=none` → **first use.** Say so in one line and offer onboarding:
+     `references/global-file.md` (find or create, naming, git), then
+     `references/interview.md`. If the user invoked capture, offer to do the
+     capture first and onboarding after. On "not now": write
+     `onboarding: declined`; from then on the skill captures into project
+     files only and doesn't offer again. `/teach-agents setup` starts it.
+   - A global file and `state=ok` → a second machine, or a lost local file.
+     Write the local file from the status line, say so in one line, carry on.
+   - A global file and `state=missing` → the user has global rules the skill
+     hasn't managed yet. Offer once: set it up (git, schedules, the
+     interview) / just set the schedules / not now (`onboarding: declined`).
+2. **`local=ok`, `onboarding: done`, `state=missing`** → the state is lost.
+   If the global file is in git, look there
+   (`git -C <repo> log --oneline -- .teach-agents.yml`; restore with
+   `git -C <repo> checkout <commit> -- .teach-agents.yml`). Otherwise ask:
+   "I can't find my state file. Have we done this before?" Options: restore
+   it from git (if found) / keep my rules, just set the schedules / start
+   onboarding.

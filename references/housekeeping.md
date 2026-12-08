@@ -25,6 +25,7 @@ drop a rule silently: every removal is shown and approved.
 | Structure | Sections in add-order rather than grouped; near-empty or overlong sections. |
 | Aged | A section not changed in over six months (the budget's date) that states versions, dates, "as of" or "on this machine": check those facts first among the Stale checks. Age alone is not a finding. |
 | Scoped | A section of more than ~300 tokens whose rules only matter while working on certain files (one framework, one language, one tool's config). Offer §5. |
+| Not working | A rule with two or more `missed-rule` entries in `corrections`. Propose a rewrite or a move (as capture does), and offer a rule test for it (`references/rule-tests.md`). |
 | Pointer | The project's root `AGENTS.md` lacks the pointer to the global file. |
 | Cascade | Anything `references/cascade.md` would report, including acknowledged items older than the last housekeeping (ask again once). |
 

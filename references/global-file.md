@@ -147,8 +147,9 @@ user kept that name), relative to its repository.
 4. Commit only those files, adding them first, because a path git doesn't
    know yet can't be committed by name:
    `git -C <repo> add -- <file> .teach-agents.yml && git -C <repo> commit -m "…" -- <file> .teach-agents.yml`.
-   When `rules/` exists beside the global file, add and commit it too
-   (`-- <file> .teach-agents.yml rules`).
+   When `rules/` or `rule-tests.yml` exists beside the global file, add and
+   commit it too (`-- <file> .teach-agents.yml rules rule-tests.yml`, naming
+   only what exists).
 
 The state changes only when a mode finishes, so this question comes with real
 work, not weekly. The local file is never part of it.

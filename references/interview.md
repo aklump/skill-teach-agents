@@ -90,6 +90,19 @@ list the bank ids they settle with the answer they imply, as one more
 confirmation ("Your files already say: BEM, Conventional Commits. Still
 true?"). Record the confirmed ones; don't rewrite those rules.
 
+**From your corrections.** If `corrections` has entries since
+`interview.last_run` (all of them, at a first interview), show them grouped,
+one line each, before the opening question:
+
+> Since last time you corrected agents on: commit attribution (twice),
+> package manager, test selectors. The rules are in your files.
+
+Then one question: "Are these still how you want it?" (Yes / Some changed).
+For "Some changed", the user says which; edit those rules (§7). A bank
+question whose topic a confirmed correction covers is settled: record its
+answer and don't ask it. Map only clear matches (the same judgement as §4,
+shown before anything is written).
+
 ## 4. The opening question (`open`)
 
 Ask in plain text, not with the question tool, and wait: "Tell me all of
@@ -190,8 +203,9 @@ update it and confirm.
 
 ## 10. Refresh interviews
 
-Same steps. §4 is phrased "Anything new or changed in how you like code
-written?". Unanswered questions (skipped last time, or added in a skill
+Same steps. The corrections since the last interview come first (§3); with
+none, say so in one line ("Nothing you corrected since June"). §4 is
+phrased "Anything new or changed in how you like code written?". Unanswered questions (skipped last time, or added in a skill
 update) are pending. After §5, ask once, multi-select by section (Front end /
 Back end / Testing / Workflow): "Anything changed here?"; for each section
 picked, re-ask its answered questions with the current answer first.
