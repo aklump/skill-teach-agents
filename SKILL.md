@@ -152,6 +152,12 @@ force an update to justify running the skill.
 
 ### 2. Route each nugget to the right file
 
+Project rules go to the project file that's actually loaded
+(`references/cascade.md`): `AGENTS.md` normally; the project's `CLAUDE.md` if
+it has one and the user declined conversion. Never create an `AGENTS.md` next
+to a `CLAUDE.md` without an `@AGENTS.md` import, and never add a rule to the
+part of a file a tool cuts off (`references/cascade.md` §5).
+
 - Root `AGENTS.md`: cross-cutting conventions that apply repo-wide (style,
   test tooling, workflow).
 - A subsystem `AGENTS.md` next to the code it governs (e.g.
