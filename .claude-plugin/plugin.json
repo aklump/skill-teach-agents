@@ -1,6 +1,6 @@
 {
   "name": "teach-agents",
-  "description": "Reviews the current session for durable, non-obvious nuances and proposes AGENTS.md updates so future agents don't rediscover them.",
+  "description": "Keeps global and project AGENTS.md files right: captures session lessons, interviews you about how you work, cleans the files up, keeps the global file in git, and warns when an agents file isn't actually being read.",
   "version": "1.0.0",
   "author": { "name": "Aaron Klump" },
   "repository": "https://github.com/aklump/skill-teach-agents"
