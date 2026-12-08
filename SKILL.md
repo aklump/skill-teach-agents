@@ -1,6 +1,6 @@
 ---
 name: teach-agents
-description: Only use when the user explicitly invokes this skill by name (e.g. "/teach-agents", "teach agents what we learned this session"). Reviews the current session for durable, non-obvious nuances and proposes AGENTS.md updates so future agents don't rediscover them.
+description: Only use when the user explicitly invokes this skill by name (e.g. "/teach-agents", "/teach-agents interview", "/teach-agents housekeep", "/teach-agents check", "teach agents what we learned this session"). Keeps the user's global and project AGENTS.md files right: captures session lessons, interviews the user about how they work, cleans the files up, keeps the global file in git, and warns when an agents file isn't actually being read.
 ---
 
 # Capture Session Learnings into AGENTS.md
@@ -13,7 +13,99 @@ context of — do NOT delegate this to a subagent via the Agent tool, since a
 fresh agent has none of this session's context and would have nothing to
 review.
 
-## Process
+## Modes
+
+| Invocation | Mode | Instructions |
+|---|---|---|
+| `/teach-agents` (or "teach agents what we learned") | Capture | This file, below |
+| `/teach-agents interview` | Interview | `references/interview.md` |
+| `/teach-agents housekeep` | Housekeeping | `references/housekeeping.md` |
+| `/teach-agents setup` (or "change the housekeeping interval") | Global file, git, schedules | `references/global-file.md` |
+| `/teach-agents check` (or "which agents files are loaded?") | Full cascade report | `references/cascade.md` |
+
+Read a mode's reference file only when that mode runs. `references/cascade.md`
+is read only when the cascade script reports something (step 2 below).
+
+**Subagents**: use a background subagent, where the tool has them, for slow
+work that needs no questions and none of this conversation (verifying loading
+rules, checking stale facts, merging two large files); say so in one line.
+Never for the cascade script, capture, the interview or writing files.
+
+Two scopes, always: the **global file** holds the user's defaults for every
+project; the **project agents files** hold the rules of the project the user
+is working in, and win where they differ. Every mode says which scope each
+change goes to.
+
+"The project" means the repository the user invoked this skill from: the git
+root of the working directory (`git rev-parse --show-toplevel`), or the
+working directory if it isn't a git repo. Never this skill's own folder or
+repository. If the working directory is the user's home folder or another
+place that isn't a project, say so and offer global-only changes.
+
+**Home folder**: run `printenv TEACH_AGENTS_HOME` once. If it's set, use it
+in place of `~` for every global path in this skill (entry files, settings,
+the state). It exists for testing the skill without touching a real home
+folder; say "Using test home <path>" in the banner.
+
+## Start of every run
+
+1. **Cascade check**: run `bash <skill folder>/scripts/cascade.sh`, where the
+   skill folder is the directory containing this `SKILL.md` (Claude Code shows
+   it as "Base directory for this skill"; elsewhere, the path this file was
+   read from). Always via `bash`, so it runs in Git Bash on Windows too. The
+   script finds the global file and the state itself and always prints one
+   line first:
+   `status global=<path|none> state=<ok|missing> local=<ok|missing>`
+   - Only that line → say nothing, read nothing more.
+   - A `docs unchanged …` or `docs offline` line → set `docs_attempted` to
+     today in the local file (`references/state.md`). Nothing else.
+   - A `finding`, `stale-ack`, `offer`, `overrides` or `docs changed` line →
+     read `references/cascade.md` and handle it there (warnings first, before
+     anything else).
+   If the file a mode is about to write to isn't loaded, say so before writing.
+2. **`local=missing`: the first run on this machine.** Whatever the user
+   answers, create the local file now (`references/state.md`), so this step
+   happens once.
+   - `global=none` → **first use.** Say so in one line and offer onboarding:
+     `references/global-file.md` (find or create, naming, git), then
+     `references/interview.md`. If the user invoked capture, offer to do the
+     capture first and onboarding after. On "not now": write
+     `onboarding: declined`; from then on the skill captures into project
+     files only and doesn't offer again. `/teach-agents setup` starts it.
+   - A global file and `state=ok` → a second machine, or a lost local file.
+     Write the local file from the status line, say so in one line, carry on.
+   - A global file and `state=missing` → the user has global rules the skill
+     hasn't managed yet. Offer once: set it up (git, schedules, the
+     interview) / just set the schedules / not now (`onboarding: declined`).
+3. **`local=ok`, `onboarding: done`, `state=missing`** → the state is lost.
+   If the global file is in git, look there
+   (`git -C <repo> log --oneline -- .teach-agents.yml`; restore with
+   `git -C <repo> checkout <commit> -- .teach-agents.yml`). Otherwise ask:
+   "I can't find my state file. Have we done this before?" Options: restore
+   it from git (if found) / keep my rules, just set the schedules / start
+   onboarding.
+4. **Read the state and the local file**, in one call, when `state=ok`. With
+   `onboarding: declined` skip steps 5–7's notices.
+5. **Interview due?** From `interview.next`: missing → due; a date on or
+   before today → due; `never` or a later date → not due.
+6. **Housekeeping due?** `today >= housekeeping.last_run +
+   housekeeping.interval_days`. A missing `interval_days` means 30;
+   `interval_days: never` is never due. `last_run` is set to the day the
+   state is created, so the first tidy-up comes one interval after
+   onboarding. Also due for the
+   project if the project state's `housekept` is older than the interval (a
+   missing one counts from today: write it).
+7. **Run the requested mode.** At the end, if something is due, wasn't the
+   mode just run, and its snooze (`interview_snooze_until`,
+   `housekeeping_snooze_until` in the local file) is missing or past, say so
+   in one line with the dates: Run now / Remind me in a week / Skip until the
+   next one / Not now. "Remind me in a week" sets the snooze to today + 7;
+   "Skip until the next one" moves `next` (interview) or `last_run`
+   (housekeeping) forward one interval; "Not now" lasts this session only.
+   An interview notice also names the command that starts it any time:
+   `/teach-agents interview`.
+
+## Capture (default mode)
 
 ### 1. Mine the session for candidate nuances
 
@@ -25,8 +117,8 @@ were **surprising, costly, or non-obvious from reading the code alone**:
 - Something that took more than one attempt to get right, or that you had to
   verify empirically (a script, a repro, a real render) rather than reason
   out from the source.
-- A tool/library/framework limitation discovered the hard way (e.g. "mpdf
-  ignores `transform`", "this test runner needs X installed first").
+- A tool/library/framework limitation discovered the hard way (e.g. "the PDF
+  renderer ignores CSS `transform`", "this test runner needs X installed first").
 - A convention, seam, or existing mechanism in the codebase that turned out
   to be the "right place" for a fix, especially if you almost put the fix
   somewhere else first.
@@ -63,7 +155,7 @@ force an update to justify running the skill.
 - Root `AGENTS.md`: cross-cutting conventions that apply repo-wide (style,
   test tooling, workflow).
 - A subsystem `AGENTS.md` next to the code it governs (e.g.
-  `web/modules/custom/tsb/src/Report/AGENTS.md`): domain/architecture
+  `src/Billing/AGENTS.md`): domain/architecture
   knowledge scoped to that area.
 - If the relevant subsystem doesn't have an `AGENTS.md` yet, propose
   creating one, plus a one-line pointer from the root `AGENTS.md`'s
@@ -124,8 +216,8 @@ root file is the only one.
 Match the existing tone and density exactly: terse, factual, causal (explain
 *why*, not just *what*), no marketing language, no restating what the code
 already makes obvious by being well-named. Look at how nearby sections are
-written (e.g. `web/modules/custom/tsb/src/Report/AGENTS.md`'s "mpdf's CSS
-subset" section) and write in that voice — short paragraphs or tight bullet
+written (a nearby subsystem `AGENTS.md`, if there is one) and write in that
+voice — short paragraphs or tight bullet
 lists, concrete over abstract, cite the specific class/method/file the
 nuance is anchored to.
 
