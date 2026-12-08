@@ -37,6 +37,10 @@ interview:
   last_run: 2026-12-07
   next: 2027-06-07          # ISO date or "never"; missing = never interviewed
   interval: 6 months        # N days|weeks|months|years; moves `next` forward
+  answers:                  # bank id: chosen label (labels only, no paths)
+    role: [Front end, Back end]
+    fe.naming: BEM
+    wf.commits: Conventional Commits
 housekeeping:
   interval_days: 30         # a number, or "never"
   last_run: 2026-12-07      # set when the state is created, then by each run
@@ -65,6 +69,9 @@ worktrees of a repository share it).
 # so git never commits, pushes or clones it. Safe to delete.
 housekept: 2026-12-07
 convert_declined: true
+answers:                    # this project's answers to `project`/`ask` questions
+  fe.pkg: pnpm
+  be.local: Lando
 acknowledged:               # this project's findings the user chose to leave
   - shadowed-agents-md AGENTS.md ../CLAUDE.md
 ```

@@ -1,0 +1,1170 @@
+# Interview question bank for the teach-agents skill.
+#
+# The interview walks this file top to bottom (references/interview.md). It
+# never invents questions: it only skips one whose `when` is false, whose id
+# is already answered, or whose priority was cut by "enough".
+#
+# Format (checked by tests/interview-bank.test.sh; keep the indentation):
+#   - id:          unique; dotted by section (fe., be., t., wf., cadence.)
+#     section:     setup | front-end | back-end | testing | workflow | cadence
+#     priority:    1 (always asked) | 2 (dropped when the user says "enough")
+#     scope:       global | project | ask (ask: "always, or just this project?")
+#     when:        optional; clauses joined with ` or `; may only name ids above this one:
+#                    `<id> has "<label>"`  a multi-select answer includes the label
+#                    `<id> is "<label>"`   a single answer is the label
+#                    `<id> not "<label>"`  the question was answered, and not with the label
+#                  A clause about a question that wasn't answered is false.
+#     multi:       optional; true lets the user pick several options
+#     gates:       optional; a section name. Answering "No" skips every later
+#                  question in that section (the question needs a "No" option)
+#     order:       optional; `fixed` keeps the options in the order written (a
+#                  scale, yes/no). Everywhere else they are alphabetical, so the
+#                  order recommends nothing. The interview never marks an option
+#                  "(Recommended)".
+#     short:       at most 12 characters: the question tool's header, and the
+#                  question's name in the "just this project?" follow-up
+#     free_text:   optional; true asks in plain text, with no options
+#     value_fact:  optional, with free_text: a fact from scripts/detect.sh that
+#                  carries a value (`fact php-min 8.2`). Detected, it settles the
+#                  question with that value; otherwise the question is asked. The
+#                  answer fills `other_rule`. Versions are asked this way, so no
+#                  list of versions can go stale.
+#     ask:         the question, asked as written
+#     detect:      optional; facts from scripts/detect.sh, each pointing at a label.
+#                  `settles: true` (single-select project/ask questions only): a
+#                  strong fact that answers the question for this project, shown
+#                  in the one "From this project" confirmation instead of asked.
+#                  Without it, a fact only pre-selects ("(Seen in this project)").
+#                  Two settling facts for one question settle nothing: detect.sh
+#                  prints `conflict <id>` and the question is asked.
+#     options:     2 to 4 (unless free_text); each has `label` and `rule` (one line, or null)
+#                  and optionally `obvious: true`: the rule only names something an
+#                  agent reads from the project itself (a lockfile, a manifest). When
+#                  detection settled the answer, such a rule is recorded but NOT
+#                  written: it would fail the skill's own audience test. A rule that
+#                  prevents a known agent mistake ("never npm", "run it in the
+#                  container") is not obvious and is written.
+#     other_rule:  rule for a free-text or "Other" answer; {answer} is replaced; or null
+#
+# Rules are written for agents: what to do, in the imperative, with the reason
+# only when it isn't obvious. `null` means the answer routes questions or sets
+# state, and writes nothing.
+
+version: 1
+questions:
+
+  # ----- Setup (everyone) -----
+
+  - id: open
+    section: setup
+    priority: 1
+    scope: ask
+    short: Preferences
+    free_text: true
+    ask: "Tell me all of your preferences that you want me to remember about writing code."
+    other_rule: null
+
+  - id: role
+    section: setup
+    priority: 1
+    scope: global
+    multi: true
+    short: Role
+    ask: "Which parts of web development do you do?"
+    options:
+      - label: Back end
+        rule: null
+      - label: Front end
+        rule: null
+    other_rule: null
+
+  - id: os
+    section: setup
+    priority: 1
+    scope: ask
+    multi: true
+    short: Systems
+    ask: "Which operating systems do you and your team develop on?"
+    options:
+      - label: Linux
+        rule: null
+      - label: macOS
+        rule: null
+      - label: Windows (Git Bash)
+        rule: "Shell scripts and commands must also run in Git Bash on Windows: no macOS-only flags (`sed -i ''`), quote every path, and keep `*.sh` files LF."
+      - label: Windows (WSL)
+        rule: "On Windows the project runs inside WSL: use Linux paths and commands there, never Windows paths or PowerShell."
+    other_rule: "Commands and scripts must also work on {answer}."
+
+
+  # ----- Front end -----
+
+  - id: fe.css
+    section: front-end
+    priority: 1
+    scope: ask
+    when: role has "Front end"
+    short: CSS
+    ask: "How do you write CSS?"
+    detect:
+      - fact: sass
+        label: Sass (SCSS)
+        settles: true
+      - fact: tailwind
+        label: Tailwind
+        settles: true
+    options:
+      - label: CSS Modules
+        rule: "Scope styles with CSS Modules (`*.module.css`), one per component."
+      - label: Plain CSS
+        rule: "Write plain CSS; don't add a preprocessor."
+      - label: Sass (SCSS)
+        rule: "Write styles in SCSS (`.scss`); never edit compiled CSS."
+      - label: Tailwind
+        rule: "Style with Tailwind utility classes; write custom CSS only when no utility can do it."
+    other_rule: "Write styles with {answer}."
+
+  - id: fe.naming
+    section: front-end
+    priority: 1
+    scope: global
+    when: fe.css not "Tailwind"
+    short: Class names
+    ask: "How do you name CSS classes?"
+    detect:
+      - fact: bem
+        label: BEM
+    options:
+      - label: BEM
+        rule: "Name CSS classes with BEM (`.block__element--modifier`)."
+      - label: Component-scoped
+        rule: "Let the component's scoping name classes; keep names short and local."
+      - label: No convention
+        rule: null
+    other_rule: "Name CSS classes following {answer}."
+
+  - id: fe.js
+    section: front-end
+    priority: 1
+    scope: ask
+    when: role has "Front end"
+    short: Language
+    ask: "TypeScript or JavaScript?"
+    detect:
+      - fact: typescript
+        label: TypeScript
+        settles: true
+    options:
+      - label: JavaScript
+        rule: "Write JavaScript; don't introduce TypeScript."
+      - label: JavaScript with JSDoc types
+        rule: "Write JavaScript with JSDoc type annotations on exported functions; don't introduce TypeScript files."
+      - label: TypeScript
+        rule: "Write TypeScript (`.ts`/`.tsx`), not JavaScript, for new code."
+        obvious: true
+    other_rule: "Write front-end code in {answer}."
+
+  - id: fe.framework
+    section: front-end
+    priority: 1
+    scope: ask
+    when: role has "Front end"
+    short: Framework
+    ask: "Which front-end framework do you use?"
+    detect:
+      - fact: angular
+        label: Angular
+        settles: true
+      - fact: react
+        label: React
+        settles: true
+      - fact: vue
+        label: Vue
+        settles: true
+    options:
+      - label: Angular
+        rule: "Write Angular with standalone components and the Angular CLI's file layout."
+      - label: None (plain JavaScript)
+        rule: "Use plain DOM APIs; don't add a front-end framework."
+      - label: React
+        rule: "Write React function components with hooks; no class components."
+      - label: Vue
+        rule: "Write Vue single-file components (`.vue`)."
+        obvious: true
+    other_rule: "Build the front end with {answer}."
+
+  - id: fe.sass_modules
+    section: front-end
+    priority: 2
+    scope: ask
+    when: fe.css is "Sass (SCSS)"
+    short: Sass loading
+    ask: "Sass modules or @import?"
+    detect:
+      - fact: sass-use
+        label: "@use / @forward"
+        settles: true
+      - fact: sass-import
+        label: "@import"
+        settles: true
+    options:
+      - label: "@import"
+        rule: "Load Sass with `@import`; this build doesn't use the module system."
+      - label: "@use / @forward"
+        rule: "Load Sass with `@use`/`@forward`; never `@import`."
+    other_rule: null
+
+  - id: fe.sass_build
+    section: front-end
+    priority: 1
+    scope: ask
+    when: fe.css is "Sass (SCSS)"
+    short: Built CSS
+    ask: "Is the compiled CSS committed?"
+    options:
+      - label: No, the build compiles it
+        rule: "Don't commit compiled CSS; the build produces it."
+      - label: Yes, it's committed
+        rule: "Compiled CSS is committed: after changing `.scss`, rebuild and commit the CSS with it."
+    other_rule: "Compiled CSS: {answer}."
+
+  - id: fe.ts_strict
+    section: front-end
+    priority: 2
+    scope: ask
+    when: fe.js is "TypeScript"
+    short: TS strict
+    ask: "TypeScript strict mode?"
+    detect:
+      - fact: ts-strict
+        label: Strict
+        settles: true
+    options:
+      - label: Not strict
+        rule: null
+      - label: Strict
+        rule: "Keep TypeScript strict: no `any`, no non-null `!` to silence errors; fix the type."
+    other_rule: null
+
+  - id: fe.jquery
+    section: front-end
+    priority: 2
+    scope: ask
+    when: role has "Front end"
+    short: jQuery
+    ask: "jQuery?"
+    detect:
+      - fact: jquery
+        label: Only where it's already used
+    options:
+      - label: Never
+        rule: "Don't use jQuery; use plain DOM APIs."
+      - label: Only where it's already used
+        rule: "Don't add new jQuery; keep it only in code that already uses it."
+      - label: Use it
+        rule: "jQuery is available; use it for DOM work."
+    other_rule: null
+
+  - id: fe.pkg
+    section: front-end
+    priority: 1
+    scope: ask
+    when: role has "Front end"
+    short: Packages
+    ask: "Which JavaScript package manager?"
+    detect:
+      - fact: npm
+        label: npm
+        settles: true
+      - fact: yarn
+        label: Yarn
+        settles: true
+      - fact: pnpm
+        label: pnpm
+        settles: true
+      - fact: bun
+        label: Bun
+        settles: true
+    options:
+      - label: Bun
+        rule: "Use Bun (`bun add`, `bun run`); commit the Bun lockfile; never npm, Yarn or pnpm."
+      - label: npm
+        rule: "Use npm (`npm install`, `npm run`); commit `package-lock.json`; never Yarn or pnpm."
+      - label: pnpm
+        rule: "Use pnpm (`pnpm add`, `pnpm <script>`); commit `pnpm-lock.yaml`; never npm or Yarn."
+      - label: Yarn
+        rule: "Use Yarn (`yarn add`, `yarn <script>`); commit `yarn.lock`; never npm or pnpm."
+    other_rule: "Manage JavaScript packages with {answer} only."
+
+  - id: fe.format
+    section: front-end
+    priority: 2
+    scope: ask
+    when: role has "Front end"
+    multi: true
+    short: Formatting
+    ask: "What formats and lints front-end code? Pick all that apply."
+    detect:
+      - fact: biome
+        label: Biome
+      - fact: eslint
+        label: ESLint
+      - fact: prettier
+        label: Prettier
+    options:
+      - label: Biome
+        rule: "Format and lint with Biome (`biome check --write`) before finishing; don't add Prettier or ESLint."
+      - label: Editor settings only
+        rule: "Follow `.editorconfig`; match the surrounding code's style."
+      - label: ESLint
+        rule: "Fix ESLint errors in code you touch; don't disable rules inline to pass."
+      - label: Prettier
+        rule: "Format with the project's Prettier config before finishing; don't hand-format against it."
+    other_rule: "Format front-end code with {answer}."
+
+  - id: fe.browsers
+    section: front-end
+    priority: 2
+    scope: ask
+    when: role has "Front end"
+    short: Browsers
+    ask: "Which browsers must the front end work in?"
+    detect:
+      - fact: browserslist
+        label: The project's browserslist
+        settles: true
+    options:
+      - label: Only the latest versions
+        rule: null
+      - label: The project's browserslist
+        rule: "Supported browsers are the project's browserslist: check a newer CSS or JS feature against it before using it, and provide a fallback where it isn't covered."
+    other_rule: "Supported browsers: {answer}. Check support before using newer CSS or JS, and provide a fallback."
+
+  - id: fe.react
+    section: front-end
+    priority: 2
+    scope: ask
+    when: fe.framework is "React"
+    short: React
+    ask: "Which kind of React app?"
+    detect:
+      - fact: next
+        label: Next.js
+        settles: true
+      - fact: react-router-fw
+        label: React Router or Remix
+        settles: true
+    options:
+      - label: Inside a CMS
+        rule: "React runs inside a CMS page: mount into the markup the CMS renders; don't assume you own the whole page."
+      - label: Next.js
+        rule: "Follow Next.js App Router conventions: server components by default, `\"use client\"` only where needed."
+      - label: React Router or Remix
+        rule: "Follow the framework's route conventions (route modules, loaders, actions)."
+      - label: Vite single-page app
+        rule: "This is a Vite React app: client-side only; no server components."
+    other_rule: "React runs as {answer}."
+
+  - id: fe.vue
+    section: front-end
+    priority: 2
+    scope: ask
+    when: fe.framework is "Vue"
+    short: Vue
+    ask: "Which Vue style?"
+    detect:
+      - fact: nuxt
+        label: Nuxt
+        settles: true
+      - fact: vue-script-setup
+        label: Composition API
+        settles: true
+    options:
+      - label: Composition API
+        rule: "Write Vue 3 Composition API with `<script setup>`; no Options API."
+      - label: Nuxt
+        rule: "Follow Nuxt conventions (file-based routing, auto-imports); use the Composition API."
+      - label: Options API
+        rule: "Write Vue components with the Options API."
+    other_rule: "Write Vue with {answer}."
+
+
+  # ----- Back end -----
+
+  - id: be.lang
+    section: back-end
+    priority: 1
+    scope: global
+    when: role has "Back end"
+    multi: true
+    short: Languages
+    ask: "Which back-end languages do you work in?"
+    detect:
+      - fact: php
+        label: PHP
+      - fact: node-server
+        label: Node.js
+      - fact: python
+        label: Python
+      - fact: ruby
+        label: Ruby
+    options:
+      - label: Node.js
+        rule: null
+      - label: PHP
+        rule: null
+      - label: Python
+        rule: null
+      - label: Ruby
+        rule: null
+    other_rule: null
+
+  - id: be.framework_php
+    section: back-end
+    priority: 1
+    scope: ask
+    when: be.lang has "PHP"
+    short: PHP stack
+    ask: "Which PHP framework or CMS?"
+    detect:
+      - fact: drupal
+        label: Drupal
+        settles: true
+      - fact: wordpress
+        label: WordPress
+        settles: true
+      - fact: laravel
+        label: Laravel
+        settles: true
+      - fact: symfony
+        label: Symfony
+        settles: true
+    options:
+      - label: Drupal
+        rule: "This is Drupal: use its APIs (entities, services, hooks, render arrays) rather than raw PHP or SQL."
+        obvious: true
+      - label: Laravel
+        rule: "This is Laravel: follow its conventions (Eloquent, migrations, Artisan)."
+        obvious: true
+      - label: Symfony
+        rule: "This is Symfony: services through the container, configuration in `config/`."
+        obvious: true
+      - label: WordPress
+        rule: "This is WordPress: use its APIs (hooks, `WP_Query`, `$wpdb->prepare`) rather than raw PHP or SQL."
+        obvious: true
+    other_rule: "The back end is built with {answer}; follow its conventions."
+
+  - id: be.framework_node
+    section: back-end
+    priority: 1
+    scope: ask
+    when: be.lang has "Node.js"
+    short: Node stack
+    ask: "Which Node.js framework?"
+    detect:
+      - fact: express
+        label: Express
+        settles: true
+      - fact: fastify
+        label: Fastify
+        settles: true
+      - fact: nestjs
+        label: NestJS
+        settles: true
+      - fact: next
+        label: A full-stack framework (Next.js, Nuxt…)
+    options:
+      - label: A full-stack framework (Next.js, Nuxt…)
+        rule: "The server side is the full-stack framework's own (route handlers, server functions); don't add a separate HTTP server."
+      - label: Express
+        rule: "This is Express: add routes and middleware in the app's existing structure."
+        obvious: true
+      - label: Fastify
+        rule: "This is Fastify: add routes as plugins, with schemas for input and output."
+        obvious: true
+      - label: NestJS
+        rule: "This is NestJS: modules, controllers and providers, wired by dependency injection."
+        obvious: true
+    other_rule: "The Node.js back end is built with {answer}; follow its conventions."
+
+  - id: be.framework_python
+    section: back-end
+    priority: 1
+    scope: ask
+    when: be.lang has "Python"
+    short: Python
+    ask: "Which Python framework?"
+    detect:
+      - fact: django
+        label: Django
+        settles: true
+      - fact: fastapi
+        label: FastAPI
+        settles: true
+      - fact: flask
+        label: Flask
+        settles: true
+    options:
+      - label: Django
+        rule: "This is Django: models, migrations and the ORM; no raw SQL where the ORM can do it."
+        obvious: true
+      - label: FastAPI
+        rule: "This is FastAPI: typed route functions and Pydantic models for input and output."
+        obvious: true
+      - label: Flask
+        rule: "This is Flask: blueprints and the app's existing extensions."
+        obvious: true
+    other_rule: "The Python back end is built with {answer}; follow its conventions."
+
+  - id: be.framework_ruby
+    section: back-end
+    priority: 1
+    scope: ask
+    when: be.lang has "Ruby"
+    short: Ruby
+    ask: "Which Ruby framework?"
+    detect:
+      - fact: rails
+        label: Rails
+        settles: true
+      - fact: sinatra
+        label: Sinatra
+        settles: true
+    options:
+      - label: Rails
+        rule: "This is Rails: follow its conventions (Active Record, migrations, generators)."
+        obvious: true
+      - label: Sinatra
+        rule: "This is Sinatra: routes in the existing app files."
+        obvious: true
+    other_rule: "The Ruby back end is built with {answer}; follow its conventions."
+
+  - id: be.db
+    section: back-end
+    priority: 1
+    scope: ask
+    when: role has "Back end"
+    short: Database
+    ask: "Which database?"
+    detect:
+      - fact: db-mysql
+        label: MySQL or MariaDB
+        settles: true
+      - fact: db-postgres
+        label: PostgreSQL
+        settles: true
+    options:
+      - label: MySQL or MariaDB
+        rule: "The database is MySQL/MariaDB: write SQL that runs there; no PostgreSQL-only syntax."
+        obvious: true
+      - label: None
+        rule: null
+      - label: PostgreSQL
+        rule: "The database is PostgreSQL."
+        obvious: true
+      - label: SQLite
+        rule: "The database is SQLite: no concurrent writers; mind its limited `ALTER TABLE`."
+    other_rule: "The database is {answer}."
+
+  - id: be.local
+    section: back-end
+    priority: 1
+    scope: ask
+    when: role has "Back end"
+    short: Local env
+    ask: "Where does the project run locally?"
+    detect:
+      - fact: lando
+        label: Lando
+        settles: true
+      - fact: ddev
+        label: DDEV
+        settles: true
+      - fact: docker-compose
+        label: Docker Compose
+    options:
+      - label: DDEV
+        rule: "Run PHP, Composer, database and CLI commands inside the container (`ddev exec`, `ddev composer`), never with the host's binaries."
+      - label: Docker Compose
+        rule: "Run language, package and database commands inside the app container (`docker compose exec <service> …`), never on the host."
+      - label: Lando
+        rule: "Run PHP, Composer, database and CLI commands inside the container (`lando php`, `lando composer`, `lando ssh -c`), never with the host's binaries."
+      - label: Natively on my machine
+        rule: null
+    other_rule: "The project runs locally with {answer}; run its commands there."
+
+  - id: be.node_version
+    section: back-end
+    priority: 2
+    scope: ask
+    when: role has "Front end" or be.lang has "Node.js"
+    short: Node version
+    free_text: true
+    value_fact: node-min
+    ask: "What is the lowest Node.js version the code and its tooling must run on?"
+    other_rule: "Code and tooling must run on Node.js {answer}: check before using a newer API or adding a tool that needs a newer Node."
+
+  - id: be.php_version
+    section: back-end
+    priority: 1
+    scope: ask
+    when: be.lang has "PHP"
+    short: PHP version
+    free_text: true
+    value_fact: php-min
+    ask: "What is the lowest PHP version the code must run on?"
+    other_rule: "Code must run on PHP {answer}: use no syntax or function that is newer."
+
+  - id: be.php_standard
+    section: back-end
+    priority: 2
+    scope: ask
+    when: be.lang has "PHP"
+    short: PHP style
+    ask: "Which PHP coding standard?"
+    detect:
+      - fact: phpcs-drupal
+        label: Drupal coding standards
+        settles: true
+      - fact: phpcs-psr12
+        label: PSR-12 / PER
+        settles: true
+      - fact: phpcs-wordpress
+        label: WordPress coding standards
+        settles: true
+      - fact: phpcs
+        label: Project phpcs config
+    options:
+      - label: Drupal coding standards
+        rule: "Follow Drupal coding standards (2-space indent, Drupal docblocks)."
+      - label: Project phpcs config
+        rule: "Follow the project's phpcs config; run phpcs on files you change."
+      - label: PSR-12 / PER
+        rule: "Follow PSR-12 / PER coding style."
+      - label: WordPress coding standards
+        rule: "Follow WordPress coding standards."
+    other_rule: "Follow {answer} for PHP."
+
+  - id: be.php_types
+    section: back-end
+    priority: 2
+    scope: global
+    when: be.lang has "PHP"
+    short: PHP types
+    ask: "PHP types?"
+    detect:
+      - fact: php-strict-types
+        label: Strict types, full declarations
+    options:
+      - label: Docblocks only
+        rule: "Document types in docblocks; don't add native type declarations to existing code."
+      - label: Strict types, full declarations
+        rule: "Start new PHP files with `declare(strict_types=1);` and declare parameter, return and property types."
+      - label: "Type declarations, no strict_types"
+        rule: "Declare parameter, return and property types; don't add `strict_types`."
+    other_rule: null
+
+  - id: be.db_access
+    section: back-end
+    priority: 2
+    scope: global
+    when: role has "Back end"
+    short: DB access
+    ask: "How should code talk to the database?"
+    options:
+      - label: A query builder
+        rule: "Use the query builder; no string-built SQL."
+      - label: Raw SQL with bound parameters
+        rule: "Write SQL by hand, always with bound parameters; never interpolate values."
+      - label: The framework's API or ORM
+        rule: "Query through the framework's API or ORM; raw SQL only where it can't."
+    other_rule: "Database access: {answer}."
+
+  - id: be.drupal
+    section: back-end
+    priority: 1
+    scope: ask
+    when: be.framework_php is "Drupal"
+    short: Drupal
+    free_text: true
+    value_fact: drupal-versions
+    ask: "Which Drupal major versions must the code support?"
+    other_rule: "Code must work on Drupal {answer}: use only APIs that exist in every one of those versions."
+
+  - id: be.wordpress
+    section: back-end
+    priority: 2
+    scope: ask
+    when: be.framework_php is "WordPress"
+    short: WordPress
+    ask: "Classic or block themes?"
+    detect:
+      - fact: wp-block-theme
+        label: Block themes
+        settles: true
+    options:
+      - label: Block themes
+        rule: "Build with blocks and `theme.json`; no PHP page templates for new layouts."
+      - label: Classic themes
+        rule: "Use classic PHP templates; don't convert to block templates."
+    other_rule: null
+
+  - id: be.laravel
+    section: back-end
+    priority: 2
+    scope: ask
+    when: be.framework_php is "Laravel"
+    short: Laravel
+    free_text: true
+    value_fact: laravel-min
+    ask: "Which Laravel version?"
+    other_rule: "Target Laravel {answer}; use nothing a newer version added."
+
+
+  # ----- Testing -----
+
+  - id: t.discuss
+    section: testing
+    priority: 1
+    scope: global
+    gates: testing
+    order: fixed
+    short: Testing
+    ask: "Do you want to cover testing (frameworks, how tests find elements, test data)?"
+    options:
+      - label: "Yes"
+        rule: null
+      - label: "No"
+        rule: null
+    other_rule: null
+
+  - id: t.kinds
+    section: testing
+    priority: 1
+    scope: ask
+    multi: true
+    short: Test kinds
+    ask: "Which kinds of tests do you write?"
+    detect:
+      - fact: playwright
+        label: End-to-end
+      - fact: cypress
+        label: End-to-end
+      - fact: vitest
+        label: Unit
+      - fact: jest
+        label: Unit
+      - fact: phpunit
+        label: Unit
+      - fact: pest
+        label: Unit
+      - fact: pytest
+        label: Unit
+    options:
+      - label: End-to-end
+        rule: null
+      - label: Integration
+        rule: null
+      - label: Manual test scripts
+        rule: "Some checks are manual: when a change needs one, write the steps for a person (setup, actions, what to see) rather than skipping the check."
+      - label: Unit
+        rule: null
+    other_rule: null
+
+  - id: t.with_changes
+    section: testing
+    priority: 1
+    scope: global
+    multi: true
+    short: When to test
+    ask: "Tests with changes? Pick all that apply."
+    options:
+      - label: A failing test first for bugs
+        rule: "For a bug, first write a test that fails because of it, then fix it and see the test pass."
+      - label: Always add or update tests
+        rule: "Add or update tests with every behaviour change, and run them before saying the work is done."
+      - label: Only when asked
+        rule: null
+    other_rule: "Tests with changes: {answer}."
+
+  - id: t.e2e
+    section: testing
+    priority: 1
+    scope: ask
+    when: t.kinds has "End-to-end"
+    short: E2E tool
+    ask: "Which end-to-end tool?"
+    detect:
+      - fact: playwright
+        label: Playwright
+        settles: true
+      - fact: cypress
+        label: Cypress
+        settles: true
+    options:
+      - label: Cypress
+        rule: "Write end-to-end tests with Cypress."
+        obvious: true
+      - label: Playwright
+        rule: "Write end-to-end tests with Playwright."
+        obvious: true
+      - label: Selenium or WebDriver
+        rule: "Write end-to-end tests with the project's Selenium/WebDriver setup."
+    other_rule: "Write end-to-end tests with {answer}."
+
+  - id: t.js_unit
+    section: testing
+    priority: 2
+    scope: ask
+    when: t.kinds has "Unit" or t.kinds has "Integration"
+    short: JS tests
+    ask: "JavaScript unit tests with?"
+    detect:
+      - fact: vitest
+        label: Vitest
+        settles: true
+      - fact: jest
+        label: Jest
+        settles: true
+    options:
+      - label: Jest
+        rule: "Write JavaScript unit tests with Jest."
+        obvious: true
+      - label: No JavaScript unit tests
+        rule: null
+      - label: Node's test runner
+        rule: "Write JavaScript unit tests with Node's built-in `node:test`."
+      - label: Vitest
+        rule: "Write JavaScript unit tests with Vitest."
+        obvious: true
+    other_rule: "Write JavaScript unit tests with {answer}."
+
+  - id: t.php
+    section: testing
+    priority: 2
+    scope: ask
+    when: be.lang has "PHP"
+    short: PHP tests
+    ask: "PHP tests with?"
+    detect:
+      - fact: phpunit
+        label: PHPUnit
+        settles: true
+      - fact: pest
+        label: Pest
+        settles: true
+    options:
+      - label: No PHP tests
+        rule: null
+      - label: Pest
+        rule: "Write PHP tests with Pest."
+        obvious: true
+      - label: PHPUnit
+        rule: "Write PHP tests with PHPUnit."
+        obvious: true
+    other_rule: "Write PHP tests with {answer}."
+
+  - id: t.python
+    section: testing
+    priority: 2
+    scope: ask
+    when: be.lang has "Python"
+    short: Python tests
+    ask: "Python tests with?"
+    detect:
+      - fact: pytest
+        label: pytest
+        settles: true
+    options:
+      - label: pytest
+        rule: "Write Python tests with pytest."
+        obvious: true
+      - label: unittest
+        rule: "Write Python tests with `unittest`."
+    other_rule: "Write Python tests with {answer}."
+
+  - id: t.selectors
+    section: testing
+    priority: 1
+    scope: global
+    when: t.kinds has "End-to-end" or role has "Front end"
+    short: Selectors
+    ask: "How should tests find elements on the page?"
+    detect:
+      - fact: uses-data-testid
+        label: data-testid
+    options:
+      - label: Accessible roles and labels
+        rule: "Tests find elements by accessible role, label and name (`getByRole`, `getByLabel`); use `data-testid` only where there's no accessible handle. Never locate by CSS class or DOM structure."
+      - label: CSS selectors
+        rule: "Tests may locate elements by CSS selector; prefer stable IDs over styling classes."
+      - label: data-testid
+        rule: "Tests find elements by `data-testid` (`getByTestId`); when a test needs one, add a `data-testid` to the markup. Never locate by CSS class, ID or DOM structure."
+    other_rule: "Tests find elements by {answer}."
+
+  - id: t.hooks
+    section: testing
+    priority: 2
+    scope: global
+    when: role has "Front end"
+    short: Markup hooks
+    ask: "Should tests, JavaScript and styles each have their own hooks in the markup?"
+    detect:
+      - fact: separate-hooks
+        label: "Yes: separate hooks"
+    options:
+      - label: "No: shared is fine"
+        rule: null
+      - label: "Yes: separate hooks"
+        rule: "Give each audience its own hook: tests use `data-testid`, JavaScript uses `.js-*` classes, styles use their own classes. Never style a `.js-*` class or a `data-testid`, select from JavaScript by a styling class, or point a test at either."
+    other_rule: "Markup hooks: {answer}."
+
+  - id: t.data
+    section: testing
+    priority: 1
+    scope: global
+    when: t.kinds has "End-to-end" or t.kinds has "Integration"
+    short: Test data
+    ask: "Where does a test's data come from?"
+    options:
+      - label: A fresh database per run
+        rule: "Each test run starts from a fresh database; tests may assume only what the seed creates."
+      - label: Each test creates and removes its own
+        rule: "Each test creates the data it needs in its setup and removes it in teardown; never rely on records that happen to exist, which breaks when tests run in parallel."
+      - label: Shared seeded fixtures
+        rule: "Tests use the shared seeded fixtures; don't change them from a test."
+    other_rule: "Test data: {answer}."
+
+  - id: t.location
+    section: testing
+    priority: 2
+    scope: ask
+    short: Test files
+    ask: "Where do tests live?"
+    detect:
+      - fact: tests-per-tool
+        label: A folder per tool, with its own dependencies
+        settles: true
+      - fact: tests-folder
+        label: A tests/ folder
+        settles: true
+      - fact: tests-next-to-code
+        label: Next to the code
+        settles: true
+    options:
+      - label: A folder per tool, with its own dependencies
+        rule: "Each test tool has its own folder (`tests_<tool>/`) with its own dependencies and lockfile; never add test dependencies to the project root."
+      - label: A tests/ folder
+        rule: "Put tests in the project's `tests/` folder, mirroring the source layout."
+      - label: Next to the code
+        rule: "Put a test next to the file it tests."
+      - label: Wherever the framework expects
+        rule: "Put tests where the framework expects them."
+    other_rule: "Tests live in {answer}."
+
+  - id: t.run
+    section: testing
+    priority: 2
+    scope: ask
+    short: Running
+    ask: "How are tests run?"
+    detect:
+      - fact: test-command
+        label: Through the project's own command
+        settles: true
+    options:
+      - label: By calling the tool directly
+        rule: null
+      - label: Inside the container
+        rule: "Run tests inside the project's container, not on the host."
+      - label: Through the project's own command
+        rule: "Run tests through the project's own command (a script or package script); find it before running anything, and don't call the tool directly."
+    other_rule: "Run tests with {answer}."
+
+  - id: t.mocks
+    section: testing
+    priority: 2
+    scope: global
+    when: t.kinds has "Unit" or t.kinds has "Integration"
+    short: Mocking
+    ask: "Mocking?"
+    options:
+      - label: Avoid mocks
+        rule: "Avoid mocks; test against real dependencies."
+      - label: Mock dependencies freely
+        rule: "Unit tests may mock any dependency to isolate the code under test."
+      - label: Only external services
+        rule: "Mock only what's outside the system (external APIs, mail, clocks); use real code and a real test database otherwise."
+    other_rule: "Mocking: {answer}."
+
+
+  # ----- Workflow (everyone) -----
+
+  - id: wf.commits
+    section: workflow
+    priority: 1
+    scope: global
+    short: Commits
+    ask: "Commit message style?"
+    detect:
+      - fact: commits-conventional
+        label: Conventional Commits
+    options:
+      - label: Conventional Commits
+        rule: "Write commit messages as Conventional Commits (`feat:`, `fix:`, `docs:`…)."
+      - label: Plain imperative sentences
+        rule: "Write commit messages as one imperative sentence (\"Add …\", \"Fix …\")."
+      - label: Ticket ID first
+        rule: "Start commit messages with the ticket ID."
+    other_rule: "Commit message style: {answer}."
+
+  - id: wf.ai_attribution
+    section: workflow
+    priority: 1
+    scope: global
+    short: Attribution
+    ask: "AI attribution in commits and pull requests?"
+    detect:
+      - fact: ai-trailer
+        label: A Co-Authored-By trailer is fine
+    options:
+      - label: A Co-Authored-By trailer is fine
+        rule: null
+      - label: "Always: it's required"
+        rule: "Add the AI attribution this work requires (a Co-Authored-By trailer on commits, a note in pull requests)."
+      - label: Never
+        rule: "Never add AI attribution (no Co-Authored-By trailer, no \"Generated with\" line) to commits, PRs or other output."
+    other_rule: "AI attribution: {answer}."
+
+  - id: wf.commit_when
+    section: workflow
+    priority: 1
+    scope: global
+    short: Committing
+    ask: "When may an agent commit?"
+    options:
+      - label: After each finished task
+        rule: "Commit after each finished, tested task, in small commits."
+      - label: Only when I ask
+        rule: "Commit only when asked."
+    other_rule: "Committing: {answer}."
+
+  - id: wf.branches
+    section: workflow
+    priority: 1
+    scope: ask
+    short: Branches
+    ask: "Where does work happen?"
+    options:
+      - label: A branch per task, merged by pull request
+        rule: "Work on a branch per task; never commit to the main branch; open a pull request and don't merge it yourself."
+      - label: A branch per task, merged locally
+        rule: "Work on a branch per task; merge only when asked."
+      - label: Directly on the main branch
+        rule: null
+    other_rule: "Branching: {answer}."
+
+  - id: wf.changelog
+    section: workflow
+    priority: 2
+    scope: ask
+    short: Changelog
+    ask: "Changelog?"
+    detect:
+      - fact: changelog-unreleased
+        label: "Under [Unreleased] as I go"
+    options:
+      - label: No changelog
+        rule: null
+      - label: Only at release time
+        rule: "Don't edit the CHANGELOG during work; it's written at release."
+      - label: "Under [Unreleased] as I go"
+        rule: "Add a CHANGELOG entry under `## [Unreleased]` with each user-visible change."
+    other_rule: "Changelog: {answer}."
+
+  - id: wf.confirm
+    section: workflow
+    priority: 1
+    scope: global
+    multi: true
+    short: Ask first
+    ask: "Which actions should an agent ask you about first?"
+    options:
+      - label: Database changes
+        rule: "Ask before changing a database's schema or data."
+      - label: Deleting files
+        rule: "Ask before deleting files."
+      - label: Installing dependencies
+        rule: "Ask before installing or upgrading dependencies."
+      - label: Pushing or deploying
+        rule: "Ask before pushing, deploying or publishing anything."
+    other_rule: "Ask before: {answer}."
+
+  - id: wf.comments
+    section: workflow
+    priority: 2
+    scope: global
+    short: Comments
+    ask: "Code comments?"
+    options:
+      - label: Docblocks on every function
+        rule: "Give every function a docblock (purpose, parameters, return)."
+      - label: Minimal
+        rule: "Keep comments minimal; prefer clear names."
+      - label: Why, not what
+        rule: "Comment why, not what; no comments restating the code."
+    other_rule: "Comments: {answer}."
+
+  - id: wf.spelling
+    section: workflow
+    priority: 2
+    scope: global
+    short: Spelling
+    ask: "Spelling in comments and docs?"
+    options:
+      - label: Match the project
+        rule: null
+      - label: UK English
+        rule: "Write UK English in comments and docs (colour, behaviour)."
+      - label: US English
+        rule: "Write US English in comments and docs."
+    other_rule: "Write comments and docs in {answer}."
+
+
+  # ----- Cadence (end of the first interview only) -----
+
+  - id: cadence.interview
+    section: cadence
+    priority: 1
+    scope: global
+    order: fixed
+    short: Next time
+    ask: "When do you want me to interview you again, if ever?"
+    options:
+      - label: In 3 months
+        rule: null
+      - label: In 6 months
+        rule: null
+      - label: In a year
+        rule: null
+      - label: Never
+        rule: null
+    other_rule: null
+
+  - id: cadence.housekeeping
+    section: cadence
+    priority: 1
+    scope: global
+    order: fixed
+    short: Tidy-up
+    ask: "How often should I tidy up your agents files?"
+    options:
+      - label: Every 14 days
+        rule: null
+      - label: Every 30 days
+        rule: null
+      - label: Every 90 days
+        rule: null
+      - label: Only when I ask
+        rule: null
+    other_rule: null
