@@ -173,30 +173,10 @@ force an update to justify running the skill.
   standing setting — ask it fresh each time a nugget qualifies, even within
   the same skill run; never cache or reuse a prior "always global"/"always
   local" answer across nuggets or across sessions.
-  - The global destination itself has no ratified, vendor-neutral standard
-    location yet. Before creating a global file for the first time, check
-    whether one already exists (`Bash(ls -la ~/.claude/CLAUDE.md
-    ~/.claude/AGENTS.md ~/.config/agents/AGENTS.md)`); if one does, use it
-    as-is and skip the question below — even if it's not at the
-    "recommended" path. That path was a deliberate choice made once; don't
-    suggest migrating it, on this run or any future one. This skill's job
-    is capturing the current nugget, not auditing global config layout —
-    if the user wants to migrate later, that's a separate, explicit ask.
-    Otherwise (no global file exists anywhere yet) present these options
-    and ask the user to pick (as of this writing):
-    1. `~/.claude/CLAUDE.md` **(recommended)** — Claude Code's own
-       documented, confirmed-auto-loaded global memory file. Not named
-       `AGENTS.md`, but it's the only one of the three actually guaranteed
-       to be read by this harness today.
-    2. `~/.claude/AGENTS.md` — matches this skill's `AGENTS.md` naming
-       convention, but auto-loading at the user level is unconfirmed.
-    3. `~/.config/agents/AGENTS.md` — bets on an independent, unmerged
-       cross-vendor proposal (as of this writing not adopted by any tool
-       natively, including this one).
-    Once the user picks and a global file exists, reuse that same path for
-    subsequent global nuggets rather than asking about the path again —
-    only the per-nugget repo/global/both routing decision (above) is asked
-    every time, not the path.
+  - The global file is the one in the state (`global_file`); finding or
+    creating it, and the `AGENTS.md` naming, are in
+    `references/global-file.md`. Only the per-nugget repo/global/both
+    decision is asked every time, never the path.
   - **Whenever a nugget is written to the global file** (global-only or
     both), also ensure the current repo's root `AGENTS.md` carries a short
     pointer to it (e.g. a "Global notes" section near the top) — something
@@ -233,11 +213,14 @@ Show the user the proposed addition(s) per file — the actual markdown text,
 not a vague summary — and ask for confirmation before editing. Do not edit
 `AGENTS.md` files silently. If the user wants changes, revise and re-show.
 
-### 5. Write, don't commit
+### 5. Write; ask to commit the global file only
 
-Once confirmed, write the edits with the Edit tool. Do not create a git
-commit unless the user separately asks — this skill's job ends at "the file
-now says the right thing," matching this repo's general commit policy.
+Once confirmed, write the edits with the Edit tool.
+
+- **Project files**: don't commit unless the user separately asks.
+- **Global file**: if it's versioned, finish with the commit question in
+  `references/global-file.md` §5. If it isn't, say so in one line and offer
+  to set that up (§3).
 
 ## Anti-patterns to avoid
 
