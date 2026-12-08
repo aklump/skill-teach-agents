@@ -77,6 +77,7 @@ live tested and not checked for drift. Whether a symlinked
 | P2 | Is a symlinked `~/.claude/CLAUDE.md` loaded in an ordinary session? | | |
 | P3 | Do writes to `.git/teach-agents.yml` prompt, and in which modes? | Auto mode: no prompt for Write or Edit. Default and accept-edits: not yet tested | 2026-12-07, 2.1.339 |
 | P4 | Codex: symlinked global file followed; global file and `.git` writable? | | |
+| P5 | Does a `~/.claude/rules/` file with `paths:` frontmatter load only once a matching file is read? | | |
 
 **Not checked by the script** (§3 is what catches these): which files a
 `claudeMdExcludes` pattern actually excludes; the files inside another
@@ -229,3 +230,20 @@ Run `bash <skill folder>/scripts/cascade.sh --all`. Show, per tool, the
 files that load and the ones that don't (the `file` lines), the facts, and
 every finding, acknowledged ones included (read `acknowledged` from the two
 state files and mark them "left as is"). Nothing is written.
+
+Then run `bash <skill folder>/scripts/budget.sh` and show, under the cascade:
+
+```text
+Every session starts with about 15,300 tokens of agents files (1 file).
+  ~/.claude/CLAUDE.md   15,300 tokens   1,025 lines
+Largest sections:
+  1,400   HumanTest                      last changed 2026-11-30
+  1,200   Electron on macOS (menus)      last changed 2026-11-21
+  1,000   Verifiable claims              last changed 2026-12-05
+```
+
+Tokens are an estimate (bytes ÷ 4); say "about". Rules files with `paths:`
+frontmatter aren't counted: they load only when a matching file is read.
+If a `codex-cut-off` finding exists, say which sections fall past the limit.
+One closing line when the total is over 5,000 tokens: "`/teach-agents
+housekeep` can slim this."

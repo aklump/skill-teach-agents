@@ -135,17 +135,20 @@ start of your next session." That check is free:
 `<file>` is the global file's own name (`AGENTS.md`, or `CLAUDE.md` if the
 user kept that name), relative to its repository.
 
-1. `git -C <repo> status --short -- <file> .teach-agents.yml` (this shows a
-   new, untracked state file too; `diff --stat` wouldn't). In a repository
-   with other files, such as dotfiles, never show or touch anything else.
+1. `git -C <repo> status --short -- <file> .teach-agents.yml`, plus `rules`
+   when that folder exists beside the global file (this shows new, untracked
+   files too; `diff --stat` wouldn't). In a repository with other files, such
+   as dotfiles, never show or touch anything else.
 2. Propose a message in the user's own commit style (read their commit rules
    in the global file; otherwise a plain conventional `docs:` message; no AI
    attribution unless their rules ask for it).
 3. Ask: Commit / Commit and push / Don't commit. With `commit: always`, commit
    and say so; never push unasked.
-4. Commit only those two files, adding them first, because a path git doesn't
+4. Commit only those files, adding them first, because a path git doesn't
    know yet can't be committed by name:
    `git -C <repo> add -- <file> .teach-agents.yml && git -C <repo> commit -m "…" -- <file> .teach-agents.yml`.
+   When `rules/` exists beside the global file, add and commit it too
+   (`-- <file> .teach-agents.yml rules`).
 
 The state changes only when a mode finishes, so this question comes with real
 work, not weekly. The local file is never part of it.
